@@ -306,59 +306,63 @@ form.addEventListener('submit', async (event) => {
 });
 
 
-// ПРАКТИКУМ 9. Fetch API
-const COMMENTS_API_URL = 'https://jsonplaceholder.typicode.com/comments?postId=2';
-const CURRENCY_API_URL = 'https://api.frankfurter.app/latest';
-const loadingIndicator = document.querySelector('#loading-indicator');
-const errorMessageEl   = document.querySelector('#error-message');
-const refreshBtn       = document.querySelector('#refresh-btn');
+// ПРАКТИКУМ 9 (ОНОВЛЕНО ДЛЯ ПРАКТИКУМУ 14)
+const LOCAL_API_URL = '/api/transactions'; // Змінено на локальний сервер
 
 function showLoading(isLoading) {
-    if (isLoading) { loadingIndicator.style.display = 'block'; refreshBtn.disabled = true; refreshBtn.textContent = 'Завантаження...'; } 
-    else { loadingIndicator.style.display = 'none'; refreshBtn.disabled = false; refreshBtn.textContent = 'Оновити дані з API'; }
-}
-function showError(message) { errorMessageEl.textContent = message; errorMessageEl.style.display = 'block'; }
-function hideError() { errorMessageEl.style.display = 'none'; }
+    const btn = document.querySelector('#refresh-btn');
+    const indicator = document.querySelector('#loading-indicator');
+    
+    if (!btn || !indicator) return; // Якщо ми не на головній сторінці, нічого не робимо
 
-async function convertCurrency(amount, from = 'EUR', to = 'USD') {
-    try {
-        const response = await fetch(`${CURRENCY_API_URL}?amount=${amount}&from=${from}&to=${to}`);
-        if (!response.ok) throw new Error('Помилка API');
-        const data = await response.json();
-        return data.rates[to];
-    } catch (err) { return null; }
+    if (isLoading) { 
+        indicator.style.display = 'block'; 
+        btn.disabled = true; 
+        btn.textContent = 'Завантаження...'; 
+    } else { 
+        indicator.style.display = 'none'; 
+        btn.disabled = false; 
+        btn.textContent = 'Оновити дані з API'; 
+    }
+}
+
+function showError(message) { 
+    const el = document.querySelector('#error-message');
+    if (el) { el.textContent = message; el.style.display = 'block'; }
+}
+function hideError() { 
+    const el = document.querySelector('#error-message');
+    if (el) { el.style.display = 'none'; }
 }
 
 async function loadDataFromAPI() {
     hideError(); showLoading(true);
     try {
-        const response = await fetch(COMMENTS_API_URL);
-        if (!response.ok) throw new Error(`Код ${response.status}`);
-        const comments = await response.json();
-
-        const apiTransactions = comments.map((item, index) => {
-            const randomAmount = (index + 1) * 50;
-            const isIncome = index % 3 === 0;
-            const type = isIncome ? 'дохід' : 'витрата';
-            const category = isIncome ? 'Дохід' : 'Інше';
-            const meta = CATEGORY_META[category];
-            return {
-                amount: randomAmount, type: type, category: category,
-                title: item.name.substring(0, 30) + '...',
-                date: new Date().toLocaleDateString('uk-UA'),
-                badgeClass: meta.badge, icon: meta.icon, comment: item.body
-            };
-        });
-
-        if (apiTransactions.length > 0) await convertCurrency(apiTransactions[0].amount, 'EUR', 'USD');
+        // Запит до локального сервера
+        const response = await fetch(LOCAL_API_URL);
         
+        // Крок 10: Перевірка статусу
+        if (!response.ok) throw new Error(`Код ${response.status}`);
+        
+        // Отримуємо дані (вони вже в потрібному форматі, мапити не треба)
+        const apiTransactions = await response.json();
+
+        // Зберігаємо кожну транзакцію в IndexedDB та Vue
         for (const tx of apiTransactions) {
             const newId = await addTransaction(tx);
             vm.transactions.push({ id: newId, ...tx });
         }
         saveToLocalStorage(vm.transactions);
+        
     } catch (error) {
-        showError('Не вдалося завантажити дані...');
-    } finally { showLoading(false); }
+        console.error(error);
+        showError('Не вдалося завантажити дані з сервера...');
+    } finally { 
+        showLoading(false); 
+    }
 }
-refreshBtn.addEventListener('click', loadDataFromAPI);
+document.addEventListener('click', (event) => {
+    if (event.target.closest('#refresh-btn')) {
+        loadDataFromAPI();
+    }
+});
