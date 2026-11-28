@@ -4,7 +4,7 @@ const serverless = require('serverless-http');
 const app = express();
 const router = express.Router();
 
-// Ваші дані (Крок 4 з Практикуму 14)
+// Ваші дані
 const transactions = [
     { id: 101, title: 'Кава з сервера', amount: 60, type: 'витрата', category: 'Їжа', date: '15 листопада 2026', badgeClass: 'category-badge--food', icon: 'assets/food.png' },
     { id: 102, title: 'Квиток на потяг', amount: 450, type: 'витрата', category: 'Транспорт', date: '14 листопада 2026', badgeClass: 'category-badge--transport', icon: 'assets/transport.png' },
@@ -15,7 +15,7 @@ const transactions = [
     { id: 107, title: 'Премія', amount: 3000, type: 'дохід', category: 'Дохід', date: '09 листопада 2026', badgeClass: 'category-badge--income', icon: 'assets/income.jpg' }
 ];
 
-// Ендпоінт списку та фільтрації
+// Ендпоінт
 router.get('/transactions', (req, res) => {
     const categoryQuery = req.query.category;
     if (categoryQuery) {
@@ -27,13 +27,14 @@ router.get('/transactions', (req, res) => {
     res.json(transactions);
 });
 
-// Підключаємо роутер до базового шляху
-app.use('/.netlify/functions/api', router);
+// Прив'язуємо роутер до можливих варіантів шляху
+app.use('/.netlify/functions/api', router); // Стандартний шлях Netlify
+app.use('/api', router);                    // Якщо Netlify обрізає префікс
+app.use('/', router);                       // На всяк випадок
 
-// Обробка 404
+// Обробка 404 (додано вивід шляху для діагностики)
 app.use((req, res) => {
-    res.status(404).json({ error: 'Ресурс не знайдено' });
+    res.status(404).json({ error: 'Ресурс не знайдено', actualPath: req.url });
 });
 
-// Експортуємо як serverless-функцію (ЗАМІСТЬ app.listen)
 module.exports.handler = serverless(app);
